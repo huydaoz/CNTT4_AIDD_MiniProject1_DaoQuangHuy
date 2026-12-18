@@ -1,6 +1,7 @@
 // Thư viện câu lạc bộ đọc sách. Chạy: node src/app.js <lệnh> [tham số]
 // Hợp đồng các lệnh (kết quả in ra, câu lỗi, mã thoát): docs/contract.md.
-const { readData } = require('./store');
+const { readData, writeData } = require('./store');
+const { today, addDays, daysBetween, formatDate } = require('./dates');
 
 const USAGE = [
   'Cách dùng:',
@@ -30,9 +31,61 @@ function handleBooks() {
   return { code: 0, lines };
 }
 
+function nextLoanCode(loans) {
+  let maxNum = 0;
+  for (const l of loans) {
+    const num = parseInt(l.code.replace(/^PM/i, ''), 10);
+    if (!Number.isNaN(num) && num > maxNum) maxNum = num;
+  }
+  return 'PM' + String(maxNum + 1).padStart(3, '0');
+}
+
+function handleBorrow(rawBookCode, rawReaderCode) {
+  if (!rawBookCode || !rawReaderCode) {
+    return { code: 1, errors: ['Cách dùng: node src/app.js borrow <mã sách> <mã bạn đọc>'] };
+  }
+  const bookInput = rawBookCode.trim();
+  const readerInput = rawReaderCode.trim();
+  const books = readData('books');
+  const readers = readData('readers');
+  const loans = readData('loans');
+
+  const book = books.find((b) => b.code.toUpperCase() === bookInput.toUpperCase());
+  if (!book) return { code: 1, errors: [`Không có sách ${bookInput}`] };
+
+  const reader = readers.find((r) => r.code.toUpperCase() === readerInput.toUpperCase());
+  if (!reader) return { code: 1, errors: [`Không có bạn đọc ${readerInput}`] };
+
+  const currentToday = today();
+  const activeLoans = loans.filter((l) => l.reader === reader.code && l.return_date === null);
+  if (activeLoans.some((l) => l.due_date < currentToday)) {
+    return { code: 1, errors: [`${reader.code} có sách quá hạn, cần trả trước khi mượn`] };
+  }
+  if (activeLoans.length >= 3) {
+    return { code: 1, errors: [`${reader.code} đang mượn 3 cuốn, không mượn thêm được`] };
+  }
+  if (countAvailable(book, loans) <= 0) {
+    return { code: 1, errors: [`Sách ${book.code} đã hết bản`] };
+  }
+
+  const code = nextLoanCode(loans);
+  const dueDate = addDays(currentToday, 14);
+  loans.push({
+    code,
+    book: book.code,
+    reader: reader.code,
+    borrow_date: currentToday,
+    due_date: dueDate,
+    return_date: null,
+  });
+  writeData('loans', loans);
+  return { code: 0, lines: [`Đã tạo phiếu ${code}: ${book.code} cho ${reader.code}, hạn trả ${formatDate(dueDate)}`] };
+}
+
 function run(params) {
-  const [cmd] = params;
+  const [cmd, arg1, arg2] = params;
   if (cmd === 'books') return handleBooks();
+  if (cmd === 'borrow') return handleBorrow(arg1, arg2);
   return { code: 1, errors: USAGE };
 }
 
