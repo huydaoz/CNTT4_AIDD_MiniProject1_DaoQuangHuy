@@ -6,6 +6,7 @@
 - `node scripts/try.js borrow S03 BD05`: thử mượn sách trên bản sao dữ liệu.
 - `node scripts/try.js return PM004`: thử trả sách trên bản sao dữ liệu.
 - `node scripts/try.js overdue`: thử xem phiếu quá hạn trên bản sao dữ liệu.
+- `node scripts/try.js search hung`: thử tìm sách theo từ khóa không dấu.
 
 ## Cấu trúc thư mục
 - `src/app.js`: điểm vào CLI (`run(params)`), xử lý lệnh và trả `{ code, lines, errors }`.
