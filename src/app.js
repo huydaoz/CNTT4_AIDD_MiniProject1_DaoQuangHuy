@@ -82,10 +82,32 @@ function handleBorrow(rawBookCode, rawReaderCode) {
   return { code: 0, lines: [`Đã tạo phiếu ${code}: ${book.code} cho ${reader.code}, hạn trả ${formatDate(dueDate)}`] };
 }
 
+function handleReturn(rawLoanCode) {
+  if (!rawLoanCode) {
+    return { code: 1, errors: ['Cách dùng: node src/app.js return <mã phiếu>'] };
+  }
+  const loanInput = rawLoanCode.trim();
+  const loans = readData('loans');
+  const loan = loans.find((l) => l.code.toUpperCase() === loanInput.toUpperCase());
+  if (!loan) return { code: 1, errors: [`Không có phiếu ${loanInput}`] };
+  if (loan.return_date !== null) {
+    return { code: 1, errors: [`Phiếu ${loan.code} đã trả ngày ${formatDate(loan.return_date)}`] };
+  }
+
+  const currentToday = today();
+  loan.return_date = currentToday;
+  writeData('loans', loans);
+
+  const lateDays = daysBetween(loan.due_date, currentToday);
+  const lateSuffix = lateDays > 0 ? ` (trễ ${lateDays} ngày)` : '';
+  return { code: 0, lines: [`Đã trả phiếu ${loan.code}: ${loan.book} của ${loan.reader}${lateSuffix}`] };
+}
+
 function run(params) {
   const [cmd, arg1, arg2] = params;
   if (cmd === 'books') return handleBooks();
   if (cmd === 'borrow') return handleBorrow(arg1, arg2);
+  if (cmd === 'return') return handleReturn(arg1);
   return { code: 1, errors: USAGE };
 }
 
