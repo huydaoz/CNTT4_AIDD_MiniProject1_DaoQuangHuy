@@ -1,5 +1,7 @@
 // Thư viện câu lạc bộ đọc sách. Chạy: node src/app.js <lệnh> [tham số]
 // Hợp đồng các lệnh (kết quả in ra, câu lỗi, mã thoát): docs/contract.md.
+const { readData } = require('./store');
+
 const USAGE = [
   'Cách dùng:',
   '  node src/app.js books                           danh sách sách và số bản còn',
@@ -11,7 +13,26 @@ const USAGE = [
 // Chạy một lệnh. params: mảng chữ sau "node src/app.js", ví dụ ['borrow', 'S03', 'BD05'].
 // Trả { code: mã thoát, lines: các dòng in ra màn hình (console.log), errors: các dòng báo lỗi (console.error) }.
 // Chưa làm lệnh nào: lệnh nào cũng trả cách dùng, mã thoát 1.
+function countAvailable(book, loans) {
+  const activeCount = loans.filter((l) => l.book === book.code && l.return_date === null).length;
+  return book.copies - activeCount;
+}
+
+function formatBookLine(book, loans) {
+  const available = countAvailable(book, loans);
+  return `${book.code} | ${book.name} | ${book.author} | còn ${available}/${book.copies}`;
+}
+
+function handleBooks() {
+  const books = readData('books');
+  const loans = readData('loans');
+  const lines = books.map((b) => formatBookLine(b, loans));
+  return { code: 0, lines };
+}
+
 function run(params) {
+  const [cmd] = params;
+  if (cmd === 'books') return handleBooks();
   return { code: 1, errors: USAGE };
 }
 
