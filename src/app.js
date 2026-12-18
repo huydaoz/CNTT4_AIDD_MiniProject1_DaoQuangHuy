@@ -103,11 +103,29 @@ function handleReturn(rawLoanCode) {
   return { code: 0, lines: [`Đã trả phiếu ${loan.code}: ${loan.book} của ${loan.reader}${lateSuffix}`] };
 }
 
+function handleOverdue() {
+  const currentToday = today();
+  const loans = readData('loans');
+  const overdueLoans = loans
+    .filter((l) => l.return_date === null && l.due_date < currentToday)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.code.localeCompare(b.code));
+
+  if (overdueLoans.length === 0) {
+    return { code: 0, lines: ['Không có phiếu quá hạn'] };
+  }
+  const lines = overdueLoans.map((l) => {
+    const lateDays = daysBetween(l.due_date, currentToday);
+    return `${l.code} | ${l.book} | ${l.reader} | hạn ${formatDate(l.due_date)} | trễ ${lateDays} ngày`;
+  });
+  return { code: 0, lines };
+}
+
 function run(params) {
   const [cmd, arg1, arg2] = params;
   if (cmd === 'books') return handleBooks();
   if (cmd === 'borrow') return handleBorrow(arg1, arg2);
   if (cmd === 'return') return handleReturn(arg1);
+  if (cmd === 'overdue') return handleOverdue();
   return { code: 1, errors: USAGE };
 }
 
